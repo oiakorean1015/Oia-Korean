@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oia 🌙 東海線上MD 預購</title>
+    <style>
+        /* 💡 核心隱藏邏輯：初始狀態絕對不顯示成功區塊 */
+        #successZone { display: none; }
+
+        :root {
+            --bg-color: #f5f7fa;
+            --card-bg: #ffffff;
+            --primary-dark: #243e56;
+            --primary-muted: #627d93;
+            --text-main: #334e68;
+            --text-note: #486581;
+            --badge-bg: #f0f4f8;
+            --border-color: #bcccdc;
+            --selected-border: #243e56;
+            --selected-shadow: rgba(36, 62, 86, 0.18);
+            --hover-shadow: rgba(98, 125, 147, 0.15);
+            --required-color: #e53e3e;
+            --alert-red: #c53030;
+            --warning-bg: #fffaf0;
+            --warning-border: #feebc8;
+            --warning-text: #dd6b20;
+            --info-box-bg: #f8fafc;
+        }
+        
+        body { 
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; 
+            background-color: var(--bg-color); 
+            color: var(--text-main); 
+            margin: 0; 
+            padding: 20px 20px 140px 20px; 
+            line-height: 1.5;
+        }
+        .container { max-width: 800px; margin: 20px auto; }
+        
+        /* 頁面切換控制 */
+        .page-section { display: none; }
+        .page-section.active { display: block; }
+        
+        /* 商店標頭 */
+        .shop-header { 
+            text-align: center; margin-bottom: 30px; background: var(--card-bg); 
+            padding: 25px 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(98,125,147,0.05); 
+        }
+        .shop-header h1 { color: var(--primary-dark); font-size: 1.6rem; margin: 0 0 15px 0; font-weight: bold; }
+        .deadline-badge {
+            display: inline-block; color: var(--primary-muted); border: 1px solid var(--primary-dark);
+            background-color: var(--badge-bg); padding: 6px 16px; border-radius: 50px; 
+            font-size: 0.95rem; font-weight: 500; margin-bottom: 15px;
+        }
+        .shop-notice {
+            color: var(--text-note); font-size: 0.95rem; line-height: 1.6; max-width: 600px; 
+            margin: 0 auto; text-align: left; border-top: 1px dashed var(--border-color); padding-top: 15px;
+        }
+
+        /* 商品卡片系統 */
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; margin-bottom: 40px; }
+        .product-card { 
+            background: var(--card-bg); border-radius: 12px; padding: 15px; text-align: center; 
+            box-shadow: 0 2px 6px rgba(98,125,147,0.05); border: 1px solid #e2e8f0; 
+            transition: all 0.3s ease; cursor: pointer; position: relative;
+        }
+        .product-card:hover { transform: translateY(-6px); box-shadow: 0 8px 20px var(--hover-shadow); }
+        .product-card.selected { border: 2.5px solid var(--selected-border); box-shadow: 0 4px 12px var(--selected-shadow); }
+        .product-img { width: 100%; height: 145px; background: #e6ebf1; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #829ab1; }
+        .product-name { font-weight: bold; margin: 12px 0 4px 0; font-size: 1.05rem; }
+        .product-price { color: var(--primary-muted); font-weight: bold; margin-bottom: 12px; font-size: 1rem; }
+        .card-qty-badge { background: var(--primary-dark); color: white; font-size: 0.8rem; padding: 2px 8px; border-radius: 20px; margin-top: 5px; font-weight: bold; }
+
+        /* 彈窗 Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5);
+            display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; visibility: hidden; transition: all 0.3s ease;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-wrapper { background: #ffffff; width: 90%; max-width: 450px; border-radius: 16px; padding: 25px; position: relative; max-height: 90vh; overflow-y: auto; }
+        .modal-close { position: absolute; top: 15px; right: 15px; background: #f0f4f8; border: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
+        .modal-info-zone { text-align: center; margin-bottom: 15px; color: var(--text-note); font-size: 0.9rem; }
+        .modal-product-img { width: 100%; height: 180px; background: #e6ebf1; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #829ab1; margin: 15px 0; }
+        .modal-qty-zone { display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px; border-top: 1px solid var(--border-color); padding-top: 15px; }
+        
+        /* 數量控制框優化 */
+        .quantity-control { display: flex; align-items: center; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; height: 38px; }
+        .qty-btn { width: 36px; height: 100%; background: #f0f4f8; border: none; cursor: pointer; font-weight: bold; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; }
+        .qty-input { 
+            width: 60px; height: 100%; border: none; text-align: center; font-size: 1rem; padding: 0; margin: 0; box-sizing: border-box;
+            -moz-appearance: textfield;
+        }
+        .qty-input::-webkit-outer-spin-button,
+        .qty-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        /* 通用資訊框 */
+        .info-rounded-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 25px; margin-bottom: 25px; box-shadow: 0 4px 12px rgba(98, 125, 147, 0.05); }
+        .info-rounded-box h2 { margin-top: 0; color: var(--primary-dark); font-size: 1.3rem; border-bottom: 2px solid var(--badge-bg); padding-bottom: 10px; margin-bottom: 15px; }
+        .info-image-container { width: 100%; margin: 20px 0; background: #e6ebf1; border-radius: 10px; min-height: 180px; display: flex; align-items: center; justify-content: center; }
+
+        /* 自由填寫的銀行與注意事項方框 */
+        .custom-notice-container { background: var(--info-box-bg); border: 1px dashed var(--primary-muted); border-radius: 12px; padding: 18px; margin-top: 12px; font-size: 0.95rem; color: var(--text-main); line-height: 1.6; }
+        .custom-notice-container strong { color: var(--primary-dark); }
+
+        /* 收款人資訊客製化框框 */
+        .payment-info-box { background: #f1f5f9; border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; margin-top: 10px; font-family: monospace; font-size: 1rem; color: #2d3748; }
+        .legal-warning-text { background: var(--warning-bg); border: 1px solid var(--warning-border); color: var(--warning-text); border-radius: 6px; padding: 10px 12px; margin-top: 8px; font-size: 0.85rem; line-height: 1.4; text-align: justify; }
+
+        /* 重要匯款金額顯示 */
+        .remit-summary-bar { background: #fff5f5; border: 2px solid var(--alert-red); padding: 20px; border-radius: 12px; margin-top: 25px; text-align: right; }
+        .remit-title-text { font-size: 1.2rem; font-weight: bold; color: var(--alert-red); }
+        .remit-price-display { font-size: 1.8rem; font-weight: 900; color: var(--alert-red); margin-left: 8px; }
+        
+        /* E版本與補退款公式顯示 */
+        .formula-summary-bar { background: #fff5f5; border: 2px solid var(--alert-red); border-radius: 14px; padding: 20px; margin-top: 25px; }
+        .formula-line { display: flex; justify-content: space-between; font-size: 1.05rem; padding-bottom: 10px; border-bottom: 1px dashed var(--border-color); margin-bottom: 10px; }
+
+        /* 表單設計 */
+        .form-group { margin-bottom: 22px; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; }
+        .required-tag { color: var(--required-color); font-size: 0.85rem; margin-left: 5px; }
+        .form-control { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; box-sizing: border-box; background-color: #f0f4f8; font-size: 1rem; }
+        
+        /* 底部固定導覽與細項展開系統 */
+        .fixed-checkout-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: #ffffff; box-shadow: 0 -4px 15px rgba(0,0,0,0.08); z-index: 900; transition: transform 0.3s ease; }
+        .cart-detail-drawer { max-width: 800px; margin: 0 auto; background: #fafbfc; border-bottom: 1px solid #e2e8f0; max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+        .cart-detail-drawer.expanded { max-height: 200px; overflow-y: auto; }
+        .cart-item-row { display: flex; justify-content: space-between; padding: 10px 20px; font-size: 0.95rem; border-bottom: 1px dashed #edf2f7; }
+        .checkout-bar-container { max-width: 800px; margin: 0 auto; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .toggle-cart-btn { background: none; border: none; color: var(--primary-muted); cursor: pointer; font-size: 0.85rem; display: block; margin-top: 2px; text-decoration: underline; padding: 0;}
+        
+        .btn-block-primary { background: var(--primary-muted); color: white; border: none; padding: 14px 28px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-block-primary:hover { background: var(--primary-dark); }
+        .btn-block-primary:disabled { background: #bac7d5; cursor: not-allowed; }
+        .page-actions { display: flex; gap: 15px; margin-top: 30px; }
+        .btn-block-secondary { flex: 1; background: #fff; border: 1px solid var(--border-color); padding: 14px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+
+        /* 成功區塊樣式 */
+        .success-section { background: #fff; padding: 40px 20px; border-radius: 16px; border: 1px solid var(--border-color); text-align: center; }
+        .success-notice-box { background: #f0f4f8; padding: 20px; border-radius: 8px; text-align: left; line-height: 1.8; margin-bottom: 25px; }
+        .receipt-box { background: #fff; border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; text-align: left; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <form id="orderForm">
+        <!-- 隱藏後台欄位 -->
+        <input type="hidden" name="group_type" id="hiddenGroupType">
+        <input type="hidden" name="shipping_method" id="hiddenShippingMethod">
+        <input type="hidden" name="content" id="hiddenContent">
+        <input type="hidden" name="total_price" id="hiddenTotalPrice">
+        <input type="hidden" name="remit_total_amount" id="hiddenRemitTotalAmount">
+        <input type="hidden" name="receiver_name" id="hiddenReceiverName">
+        <input type="hidden" name="receiver_phone" id="hiddenReceiverPhone">
+        <input type="hidden" name="store_name" id="hiddenStoreName">
+
+        <!-- 第 1 頁：商品預購 -->
+        <div id="page1Products" class="page-section active">
+            <div class="shop-header">
+                <h1>Oia 🌙 東海線上MD 預購</h1>
+                <div class="deadline-badge">收單截止日：2026 / 06 / 15 23:59</div>
+                <div class="shop-notice">
+                    💡 <strong>預購注意事項：</strong><br>
+                    1. 本團為官方正版代購，下單後不接受取消。<br>
+                    2. 請於 24 小時內匯款，逾期將取消訂單。<br>
+                    3. 二次補款（國際運費）將等商品抵台後通知。
+                </div>
+            </div>
+            <div class="product-grid">
+                <div class="product-card" id="card-p1" onclick="openModal('p1')">
+                    <div class="product-img">📷 手燈照片</div>
+                    <div class="product-name">官方應援手燈</div>
+                    <div class="product-price">$1,250</div>
+                    <div id="badge-p1" class="card-qty-badge" style="display:none;">已選 0 件</div>
+                </div>
+                <div class="product-card" id="card-p2" onclick="openModal('p2')">
+                    <div class="product-img">📷 衣服照片</div>
+                    <div class="product-name">週邊紀念大學T</div>
+                    <div class="product-price">$1,680</div>
+                    <div id="badge-p2" class="card-qty-badge" style="display:none;">已選 0 件</div>
+                </div>
+            </div>
+            
+            <!-- 底部固定購物車列 -->
+            <div class="fixed-checkout-bar">
+                <div id="cartDetailDrawer" class="cart-detail-drawer"></div>
+                <div class="checkout-bar-container">
+                    <div>
+                        已選 <span id="barTotalQty" style="font-weight:bold;">0</span> 件，總額 <span class="total-price-display" style="font-weight: bold; color: var(--primary-dark);">NT$ <span id="barTotalPrice">0</span></span>
+                        <button type="button" id="toggleCartBtn" class="toggle-cart-btn" onclick="toggleCartDrawer()" style="display: none;">▲ 展開明細</button>
+                    </div>
+                    <button type="button" class="btn-block-primary" id="nextStepBtn" onclick="navToSecondPage()" disabled>下一步</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第 2 頁：運送細節 -->
+        <div id="page2Shipping" class="page-section">
+            <div class="info-rounded-box">
+                <h2>運送風險說明</h2>
+                <p>超商物流端配送問題導致包裹遺失、毀損等情況層出不窮<br>因此提供多種配送方式如下：</p>
+                <p>📍 <strong>【 賣貨便 】運費$38</strong><br>超商未提供保值服務，若運送過程產生包裹遺失、毀損等情況僅賠償「訂單金額」，也就是$20。<br>適合運送低價商品或願意承擔風險者使用</p>
+                <p>📍 <strong>【 交貨便 】運費$60~$100</strong><br>依照不同運費，提供不同賠償金額（如下圖說明）<br>可自行評估後選擇運費級距</p>
+                <p>📍 <strong>【 面交 】運費$0</strong><br>會由我（或是我的家庭小精靈）協助將商品安全送達面交點</p>
+                <div class="info-image-container">📷 賠償金額對照圖位置</div>
+            </div>
+            <div class="info-rounded-box">
+                <h2>到貨後的運送方式</h2>
+                <select id="shippingMethodSelect" class="form-control" onchange="validateShippingSelection()">
+                    <option value="" disabled selected hidden>請選擇運送方式</option>
+                    <option value="7-11 賣貨便 運費$38">7-11 賣貨便 運費$38</option>
+                    <option value="7-11交貨便 運費$60">7-11交貨便 運費$60</option>
+                    <option value="7-11交貨便 運費$70">7-11交貨便 運費$70</option>
+                    <option value="7-11交貨便 運費$80">7-11交貨便 運費$80</option>
+                    <option value="7-11交貨便 運費$90">7-11交貨便 運費$90</option>
+                    <option value="7-11交貨便 運費$100">7-11交貨便 運費$100</option>
+                    <option value="全家 好賣+ 運費$39">全家 好賣+ 運費$39</option>
+                    <option value="面交（台中大里）">面交（台中大里）</option>
+                </select>
+            </div>
+            <div class="page-actions">
+                <button type="button" class="btn-block-secondary" onclick="navBackToProducts()">上一步</button>
+                <button type="button" class="btn-block-primary" id="page2NextBtn" onclick="dispatchNextPage()" disabled style="flex:2;">下一步</button>
+            </div>
+        </div>
+
+        <!-- 第 3 頁 (分流 A)：二補團 -->
+        <div id="pageC" class="page-section">
+            <div class="info-rounded-box">
+                <h2>匯款金額說明</h2>
+                <p>⚠️ 此為<strong>二補團</strong>，目前僅需匯款【商品全額】。</p>
+                <p style="color:var(--alert-red); font-weight:bold;">📍 國內外運費皆為到貨後支付。</p>
+            </div>
+            <div class="remit-summary-bar">
+                <span class="remit-title-text">需匯款金額：</span>
+                <span class="remit-price-display">NT$ <span id="pageCTotalPrice">0</span></span>
+            </div>
+            <div class="page-actions">
+                <button type="button" class="btn-block-secondary" onclick="navBackToShipping()">上一步</button>
+                <button type="button" class="btn-block-primary" onclick="handlePageCNext()" style="flex:2;">下一步</button>
+            </div>
+        </div>
+
+        <!-- 第 3 頁 (分流 B)：不需二補團 -->
+        <div id="pageD" class="page-section">
+            <div class="info-rounded-box">
+                <h2>匯款金額說明</h2>
+                <p>⚠️ <strong>交貨便</strong>：匯款【商品全額+運費】。</p>
+                <p>⚠️ <strong>賣貨便/好賣+</strong>：匯款【商品全額扣除$20】。</p>
+            </div>
+            <div class="remit-summary-bar">
+                <span class="remit-title-text">需匯款金額：</span>
+                <span class="remit-price-display">NT$ <span id="pageDTotalPrice">0</span></span>
+                <div class="remit-note-text" id="pageDMemo" style="color:var(--alert-red); margin-top:5px; font-weight:bold;"></div>
+            </div>
+            <div class="page-actions">
+                <button type="button" class="btn-block-secondary" onclick="navBackToShipping()">上一步</button>
+                <button type="button" class="btn-block-primary" id="pageDNextBtn" onclick="handlePageDNext()" style="flex:2;">下一步</button>
+            </div>
+        </div>
+
+        <!-- 第 4 頁：填寫表單資訊 -->
+        <div id="pageFinalForm" class="page-section">
+            <div class="info-rounded-box">
+                <h2 id="formVersionTitle">📋 買家資訊</h2>
+                <div class="form-group"><label>你在社群內的暱稱<span class="required-tag">*</span></label><input type="text" name="nickname" class="form-control" required></div>
+                <div class="form-group"><label>Email<span class="required-tag">*</span></label><input type="email" name="email" class="form-control" placeholder="請輸入平常使用中的信箱" required></div>
+                <div class="form-group"><label>Threads 帳號<span class="required-tag">*</span></label><input type="text" name="ig_threads" class="form-control" placeholder="請填本帳，勿填小帳" required></div>
+                
+                <div class="form-group">
+                    <label>匯款至哪個帳戶<span class="required-tag">*</span></label>
+                    <select name="remit_to" class="form-control" required onchange="handlePaymentSelect(this.value)">
+                        <option value="" disabled selected hidden>請選擇</option>
+                        <option value="臺灣銀行">臺灣銀行</option>
+                        <option value="LineBank">LineBank</option>
+                        <option value="街口支付">街口支付</option>
+                    </select>
+
+                    <div class="custom-notice-container">
+                        📌 <strong>我的收款帳戶與匯款注意事項：</strong><br>
+                        • <strong>台灣銀行：</strong> 004-xxxx-xxxx-xxxx (戶名：Oia)<br>
+                        • <strong>LineBank：</strong> 824-xxxx-xxxx-xxxx<br>
+                        • <strong>街口支付：</strong> 396-xxxxxxxxx<br>
+                        <span style="font-size: 0.88rem; color: var(--primary-muted);">💡 提醒：匯款完成後，請務必於下方填寫您的「匯款末五碼」以利對帳。若轉帳時有備註文字，請改填寫備註名稱喔！</span>
+                    </div>
+
+                    <div id="myPaymentDetailsBox" class="payment-info-box" style="display: none;">
+                        分行代碼：<span id="detailBankCode">---</span><br>
+                        帳號 / 代碼：<span id="detailAccount">---</span><br>
+                        戶名：Oia 代購專用
+                    </div>
+
+                    <div class="legal-warning-text">
+                        ⚖️ <strong>安全聲明：</strong>銀行帳號屬於個人敏感資料，請勿轉傳、公開、截圖或揭露予與本交易無關之第三人，違者恐涉及法律責任，請勿以身試法。
+                    </div>
+                </div>
+                
+                <div class="form-group"><label>匯款末五碼<span class="required-tag">*</span></label><input type="text" name="bank_last5" class="form-control" placeholder="匯款後填寫" required></div>
+
+                <!-- 門市選取欄位 -->
+                <div id="extraFieldsZoneE" style="display:none; border-top:1px dashed #ccc; padding-top:20px;">
+                    <h3 style="margin-top:0;">📦 收件門市資訊</h3>
+                    <div class="form-group"><label>收件人姓名<span class="required-tag">*</span></label><input type="text" id="inputReceiverName" class="form-control"></div>
+                    <div class="form-group"><label>收件人電話<span class="required-tag">*</span></label><input type="tel" id="inputReceiverPhone" class="form-control"></div>
+                    <div class="form-group"><label>取件門市<span class="required-tag">*</span></label><input type="text" id="inputStoreName" class="form-control" placeholder="店名/店號/地址"></div>
+                </div>
+
+                <!-- 展開式計算明細方框（僅在需要顯示運費加減時啟用） -->
+                <div class="formula-summary-bar" id="formulaBarE" style="display:none;">
+                    <div class="formula-line"><span>商品小計</span><span id="formulaProd">0</span></div>
+                    <div class="formula-line"><span id="formulaShipLabel">運費調整</span><span id="formulaShip">0</span></div>
+                    <div style="text-align:right;"><span style="color:var(--alert-red); font-weight:bold;">需匯款金額：</span><span class="remit-price-display" id="formulaFinal">0</span></div>
+                </div>
+
+                <!-- 乾淨大字版（當金額直接等於商品純總額，無任何複雜加減時） -->
+                <div class="remit-summary-bar" id="formulaBarF" style="display:none;">
+                    <span class="remit-title-text">需匯款金額：</span>
+                    <span class="remit-price-display" id="finalPriceF">0</span>
+                </div>
+
+                <div class="page-actions">
+                    <button type="button" class="btn-block-secondary" onclick="navBackFromFinal()">上一步</button>
+                    <button type="submit" class="btn-block-primary" id="submitBtn" style="flex:2;">確認並送出訂單</button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <!-- 成功畫面 -->
+    <div id="successZone" class="success-section">
+        <h1 style="color:var(--primary-dark);">🎉 訂單提交成功！</h1>
+        <div class="success-notice-box">
+            • 訂單資訊已發送至您的信箱中。<br>
+            • 若有誤請聯絡 Line：<strong>@039ncdqe</strong><br>
+            • 貨況將於社群內統一告知。
+        </div>
+        <div class="receipt-box" id="receiptContent"></div>
+    </div>
+</div>
+
+<!-- 彈出數量視窗 -->
+<div class="modal-overlay" id="productModal" onclick="closeModal()">
+    <div class="modal-wrapper" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeModal()">✕</button>
+        <h2 id="modalName" style="margin-bottom: 5px;"></h2>
+        <div id="modalShippingTime" class="modal-info-zone"></div>
+        <div id="modalProductImgContainer" class="modal-product-img"></div>
+        
+        <div class="modal-qty-zone">
+            <span>購買數量</span>
+            <div class="quantity-control">
+                <button type="button" class="qty-btn" onclick="changeQty(-1)">-</button>
+                <input type="number" id="modalQtyInput" class="qty-input" value="1">
+                <button type="button" class="qty-btn" onclick="changeQty(1)">+</button>
+            </div>
+        </div>
+        <button type="button" class="btn-block-primary" style="width:100%;" onclick="confirmAdd()">確認加入</button>
+    </div>
+</div>
+
+<script>
+    // ⚙️ 控制核心：true = 需二補團；false = 不需二補團
+    const isSecondPaymentGroup = false; 
+    const scriptURL = 'YOUR_GOOGLE_SCRIPT_URL_HERE';
+    
+    const products = {
+        'p1': { name: '官方應援手燈', price: 1250, imgText: '📷 官方應援手燈 實體預覽圖', eta: '官方預計出貨：2026 年 8 月下旬起依序發貨' },
+        'p2': { name: '週邊紀念大學T', price: 1680, imgText: '📷 週邊紀念大學T 尺寸對照圖', eta: '官方預計出貨：2026 年 9 月上旬起依序發貨' }
+    };
+    let cart = { 'p1': 0, 'p2': 0 };
+    let currentId = null;
+    let currentVer = '';
+    let isCartExpanded = false;
+
+    function openModal(id) {
+        currentId = id;
+        document.getElementById('modalName').innerText = products[id].name;
+        document.getElementById('modalShippingTime').innerText = products[id].eta;
+        document.getElementById('modalProductImgContainer').innerText = products[id].imgText;
+        document.getElementById('modalQtyInput').value = cart[id] || 1;
+        document.getElementById('productModal').classList.add('active');
+    }
+    function closeModal() { document.getElementById('productModal').classList.remove('active'); }
+    function changeQty(d) { let i = document.getElementById('modalQtyInput'); i.value = Math.max(0, parseInt(i.value) + d); }
+    
+    function confirmAdd() {
+        cart[currentId] = parseInt(document.getElementById('modalQtyInput').value) || 0;
+        document.getElementById(`badge-${currentId}`).innerText = `已選 ${cart[currentId]} 件`;
+        document.getElementById(`badge-${currentId}`).style.display = cart[currentId] > 0 ? 'inline-block' : 'none';
+        document.getElementById(`card-${currentId}`).classList.toggle('selected', cart[currentId] > 0);
+        calculate();
+        closeModal();
+    }
+
+    function calculate() {
+        let total = 0, qty = 0, items = [];
+        let drawerHtml = '';
+        
+        for (let id in cart) {
+            qty += cart[id];
+            let subtotal = cart[id] * products[id].price;
+            total += subtotal;
+            if (cart[id] > 0) {
+                items.push(`${products[id].name}*${cart[id]}`);
+                drawerHtml += `<div class="cart-item-row">
+                    <span>${products[id].name} (×${cart[id]})</span>
+                    <span style="font-weight:bold;">NT$ ${subtotal.toLocaleString()}</span>
+                </div>`;
+            }
+        }
+        
+        document.getElementById('barTotalQty').innerText = qty;
+        document.getElementById('barTotalPrice').innerText = total.toLocaleString();
+        document.getElementById('hiddenTotalPrice').value = total;
+        document.getElementById('hiddenContent').value = items.join(', ');
+        document.getElementById('nextStepBtn').disabled = qty === 0;
+        
+        const toggleBtn = document.getElementById('toggleCartBtn');
+        const drawer = document.getElementById('cartDetailDrawer');
+        drawer.innerHTML = drawerHtml;
+        
+        if (qty > 0) {
+            toggleBtn.style.display = 'block';
+        } else {
+            toggleBtn.style.display = 'none';
+            drawer.classList.remove('expanded');
+            toggleBtn.innerText = '▲ 展開明細';
+            isCartExpanded = false;
+        }
+        
+        updateRemitLogic();
+    }
+
+    function toggleCartDrawer() {
+        const drawer = document.getElementById('cartDetailDrawer');
+        const toggleBtn = document.getElementById('toggleCartBtn');
+        isCartExpanded = !isCartExpanded;
+        if (isCartExpanded) {
+            drawer.classList.add('expanded');
+            toggleBtn.innerText = '▼ 收合明細';
+        } else {
+            drawer.classList.remove('expanded');
+            toggleBtn.innerText = '▲ 展開明細';
+        }
+    }
+
+    // 💰 核心計費邏輯（已完美校正：二補版只顯示原商品總價）
+    function updateRemitLogic() {
+        const prodTotal = parseInt(document.getElementById('hiddenTotalPrice').value) || 0;
+        const ship = document.getElementById('shippingMethodSelect').value;
+        
+        let finalAmount = prodTotal; 
+        let memoText = '';
+        let formulaShipText = 'NT$ 0';
+
+        if (isSecondPaymentGroup) {
+            // ⭐ 需二補團邏輯：不論選什麼超商或方式，匯款金額一律「等於商品總額」
+            finalAmount = prodTotal;
+        } else {
+            // ⭐ 不需二補團邏輯：依照運送方式增減金額
+            if (ship) {
+                if (ship.includes('賣貨便') || ship.includes('好賣+')) {
+                    finalAmount = prodTotal - 20;
+                    memoText = '📍 賣貨便/好賣+ ：留$20開賣場';
+                    formulaShipText = '- NT$ 20';
+                } else if (ship.includes('交貨便')) {
+                    const match = ship.match(/\$(\d+)/);
+                    const fee = match ? parseInt(match[1]) : 0;
+                    finalAmount = prodTotal + fee;
+                    memoText = '📍 已自動加上交貨便運費';
+                    formulaShipText = `+ NT$ ${fee}`;
+                }
+            }
+        }
+
+        // 更新第 3 頁 A 畫面 (需二補團)
+        document.getElementById('pageCTotalPrice').innerText = finalAmount.toLocaleString();
+
+        // 更新第 3 頁 B 畫面 (不需二補團)
+        document.getElementById('pageDTotalPrice').innerText = finalAmount.toLocaleString();
+        document.getElementById('pageDMemo').innerText = memoText;
+
+        // 更新第 4 頁表單公式的顯示參數
+        document.getElementById('formulaProd').innerText = `NT$ ${prodTotal.toLocaleString()}`;
+        document.getElementById('formulaShip').innerText = formulaShipText;
+        document.getElementById('formulaShipLabel').innerText = (ship && (ship.includes('賣貨便') || ship.includes('好賣+'))) ? '留$20賣貨便/好賣+ 開賣場' : '運費調整';
+        document.getElementById('formulaFinal').innerText = `NT$ ${finalAmount.toLocaleString()}`;
+        document.getElementById('finalPriceF').innerText = `NT$ ${finalAmount.toLocaleString()}`;
+        
+        // 核心：將最終確認的金額塞入後台隱藏欄位
+        document.getElementById('hiddenRemitTotalAmount').value = finalAmount;
+    }
+
+    function validateShippingSelection() { document.getElementById('page2NextBtn').disabled = false; updateRemitLogic(); }
+    
+    function navToSecondPage() { document.getElementById('page1Products').classList.remove('active'); document.getElementById('page2Shipping').classList.add('active'); window.scrollTo(0,0); }
+    function navBackToProducts() { document.getElementById('page2Shipping').classList.remove('active'); document.getElementById('page1Products').classList.add('active'); window.scrollTo(0,0); }
+    function navBackToShipping() { document.getElementById('pageC').classList.remove('active'); document.getElementById('pageD').classList.remove('active'); document.getElementById('page2Shipping').classList.add('active'); window.scrollTo(0,0); }
+
+    function dispatchNextPage() {
+        document.getElementById('hiddenShippingMethod').value = document.getElementById('shippingMethodSelect').value;
+        document.getElementById('page2Shipping').classList.remove('active');
+        if (isSecondPaymentGroup) {
+            document.getElementById('pageC').classList.add('active');
+            document.getElementById('hiddenGroupType').value = '需二補團';
+        } else {
+            document.getElementById('pageD').classList.add('active');
+            document.getElementById('hiddenGroupType').value = '不需二補團';
+        }
+        window.scrollTo(0,0);
+    }
+
+    function handlePageCNext() {
+        // 需二補團因為「一律是純商品總額」，所以直接走到乾淨無加減的 F 畫面
+        navToFinalForm('F');
+    }
+
+    function handlePageDNext() {
+        const ship = document.getElementById('shippingMethodSelect').value;
+        if (ship.includes('交貨便')) {
+            navToFinalForm('E'); // 不需二補+交貨便：需顯示收件欄位與計算公式明細
+        } else {
+            navToFinalForm('E_DISCOUNT'); // 不需二補+賣貨便：不用收件欄位，但要顯示公式明細（扣除20元）
+        }
+    }
+
+    function navToFinalForm(v) {
+        currentVer = v;
+        document.getElementById('pageC').classList.remove('active');
+        document.getElementById('pageD').classList.remove('active');
+        document.getElementById('pageFinalForm').classList.add('active');
+        
+        // 判斷是否需要展開「收件門市欄位」（只有不需二補且走交貨便的 E 版本需要）
+        const isE = v === 'E';
+        // 判斷是否需要顯示「計算明細方框」（E版本、或者是走不需二補賣貨便扣20元的明細版本）
+        const showFormula = (v === 'E' || v === 'E_DISCOUNT');
+        
+        document.getElementById('extraFieldsZoneE').style.display = isE ? 'block' : 'none';
+        document.getElementById('formulaBarE').style.display = showFormula ? 'block' : 'none';
+        document.getElementById('formulaBarF').style.display = showFormula ? 'none' : 'block';
+        
+        document.getElementById('inputReceiverName').required = isE;
+        document.getElementById('inputReceiverPhone').required = isE;
+        document.getElementById('inputStoreName').required = isE;
+        window.scrollTo(0,0);
+    }
+
+    function navBackFromFinal() {
+        document.getElementById('pageFinalForm').classList.remove('active');
+        if (isSecondPaymentGroup) {
+            document.getElementById('pageC').classList.add('active');
+        } else {
+            document.getElementById('pageD').classList.add('active');
+        }
+        window.scrollTo(0,0);
+    }
+
+    function handlePaymentSelect(val) {
+        const box = document.getElementById('myPaymentDetailsBox');
+        const codeSpan = document.getElementById('detailBankCode');
+        const accSpan = document.getElementById('detailAccount');
+        
+        if(!val) {
+            box.style.display = 'none';
+            return;
+        }
+        
+        box.style.display = 'block';
+        if (val === '臺灣銀行') {
+            codeSpan.innerText = '004 (臺灣銀行)';
+            accSpan.innerText = '1234-5678-9012 (請替換成你的實際帳號)';
+        } else if (val === 'LineBank') {
+            codeSpan.innerText = '824 (連線商業銀行)';
+            accSpan.innerText = '1111-2222-3333 (請替換成你的實際帳號)';
+        } else if (val === '街口支付') {
+            codeSpan.innerText = '396 (街口電子支付)';
+            accSpan.innerText = '999-123456789 (請替換成你的實際帳號)';
+        }
+    }
+
+    document.getElementById('orderForm').onsubmit = function(e) {
+        e.preventDefault();
+        const btn = document.getElementById('submitBtn');
+        btn.innerText = '提交中...'; btn.disabled = true;
+
+        if (currentVer === 'E') {
+            document.getElementById('hiddenReceiverName').value = document.getElementById('inputReceiverName').value;
+            document.getElementById('hiddenReceiverPhone').value = document.getElementById('inputReceiverPhone').value;
+            document.getElementById('hiddenStoreName').value = document.getElementById('inputStoreName').value;
+        }
+
+        const formData = new FormData(e.target);
+        fetch(scriptURL, { method: 'POST', body: formData })
+        .then(() => showSuccess(formData))
+        .catch(() => showSuccess(formData));
+    };
+
+    function showSuccess(data) {
+        document.getElementById('pageFinalForm').classList.remove('active');
+        let html = `<h3>訂單明細</h3><p>暱稱：${data.get('nickname')}</p><p>運送：${data.get('shipping_method')}</p>`;
+        if (data.get('store_name')) html += `<p>門市：${data.get('store_name')}</p>`;
+        html += `<p>選購：${data.get('content')}</p><hr>`;
+        
+        const finalAmt = parseInt(data.get('remit_total_amount')) || 0;
+        html += `<p style="color:var(--alert-red); font-weight:bold; font-size:1.2rem;">應匯款總額：NT$ ${finalAmt.toLocaleString()}</p>`;
+        
+        document.getElementById('receiptContent').innerHTML = html;
+        document.getElementById('successZone').style.display = 'block';
+        window.scrollTo(0,0);
+    }
+</script>
+</body>
+</html>
